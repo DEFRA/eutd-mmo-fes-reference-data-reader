@@ -1954,7 +1954,7 @@ describe('CatchCertificateTransformerService', () => {
       expect(transport[0].ID.schemeAgencyName).not.toBeNull();
     });
 
-    it('should return undefined (not null) for schemeAgencyID and schemeAgencyName for containerVessel vehicle', () => {
+    it('should default schemeAgencyID and schemeAgencyName for containerVessel when flagState is missing', () => {
       const documentNumber = 'GBR-2025-CC-TRANS-SCHEME-006';
       const createdAt = new Date('2025-12-01');
       const exportData = {
@@ -1979,10 +1979,9 @@ describe('CatchCertificateTransformerService', () => {
         result.CreateCatchCertificateRequest.SPSCertificate.SPSConsignment
           .MainCarriageSPSTransportMovement;
 
-      expect(transport[0].ID.schemeAgencyID).toBeUndefined();
-      expect(transport[0].ID.schemeAgencyID).not.toBeNull();
-      expect(transport[0].ID.schemeAgencyName).toBeUndefined();
-      expect(transport[0].ID.schemeAgencyName).not.toBeNull();
+      expect(transport[0].ID.schemeAgencyID).toBe('GB');
+      expect(transport[0].ID.schemeAgencyName)
+        .toBe('United Kingdom of Great Britain and Northern Ireland (the)');
     });
 
     it('should handle truck without nationalityOfVehicle field', () => {
