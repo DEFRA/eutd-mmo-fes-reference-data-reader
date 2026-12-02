@@ -1016,9 +1016,9 @@ describe('CatchCertificateTransformerService', () => {
         "ID": {
           "schemeAgencyID": "GB",
           "schemeAgencyName": "United Kingdom of Great Britain and Northern Ireland (the)",
-          "schemeID": "ship_imo_number_before_bcp",
-          "schemeName": "Ship IMO Number (before BCP)",
-          "value": ""
+          "schemeID": "ship_national_registration_number_before_bcp",
+          "schemeName": "Ship National Registration Number (before BCP)",
+          "value": "GBR000C18121"
         },
         "ModeCode": {
           "name": "Maritime transport",
@@ -2825,7 +2825,7 @@ describe('CatchCertificateTransformerService', () => {
       expect(transport).toBeUndefined();
     });
 
-    it('should preserve schemeID and schemeName from directLanding mapping', () => {
+    it('should map directLanding to NRN scheme and cfr when IMO is missing', () => {
       const documentNumber = 'GBR-2025-CC-DL008';
       const createdAt = new Date('2025-12-01');
       const exportData = {
@@ -2846,9 +2846,52 @@ describe('CatchCertificateTransformerService', () => {
         result.CreateCatchCertificateRequest.SPSCertificate.SPSConsignment
           .MainCarriageSPSTransportMovement;
 
-      expect(transport[0].ID.schemeID).toBe('ship_imo_number_before_bcp');
-      expect(transport[0].ID.schemeName).toBe('Ship IMO Number (before BCP)');
-      expect(transport[0].ID.value).toBe('');
+      expect(transport[0].ID.schemeID).toBe('ship_national_registration_number_before_bcp');
+      expect(transport[0].ID.schemeName).toBe('Ship National Registration Number (before BCP)');
+      expect(transport[0].ID.value).toBe('GBR001');
+    });
+
+    it.each([
+      ['IMO present', { imoNumber: 9249556, cfr: undefined }, 'ship_imo_number_before_bcp', 'Ship IMO Number (before BCP)', '9249556'],
+      ['IMO absent and cfr present', { imoNumber: undefined, cfr: 'GBR002' }, 'ship_national_registration_number_before_bcp', 'Ship National Registration Number (before BCP)', 'GBR002'],
+      ['IMO and cfr absent', { imoNumber: undefined, cfr: undefined }, undefined, undefined, ''],
+      ['IMO and cfr present (IMO wins)', { imoNumber: 7654321, cfr: 'GBR003' }, 'ship_imo_number_before_bcp', 'Ship IMO Number (before BCP)', '7654321']
+    ])('should set directLanding scheme and ID when %s', (_description, identifiers, expectedSchemeId, expectedSchemeName, expectedValue) => {
+      const documentNumber = 'GBR-2025-CC-DL009';
+      const createdAt = new Date('2025-12-01');
+      const exportData = {
+        landingsEntryOption: 'directLanding',
+        transportation: { vehicle: 'directLanding' },
+        products: [{
+          caughtBy: [{
+            vessel: 'Daybreak',
+            flag: 'GBR',
+            ...identifiers
+          }]
+        }],
+        exporterDetails: {},
+        exportedFrom: 'UK',
+        exportedTo: { isoCodeAlpha2: 'FR', officialCountryName: 'France' },
+        pointOfDestination: 'France'
+      };
+
+      const result = CatchCertificateTransformerService.generateCatchPayload(
+        documentNumber, createdAt, exportData
+      );
+
+      const transport =
+        result.CreateCatchCertificateRequest.SPSCertificate.SPSConsignment
+          .MainCarriageSPSTransportMovement;
+
+      const hasScheme = expectedSchemeId !== undefined;
+      expect(Object.prototype.hasOwnProperty.call(transport[0].ID, 'schemeID')).toBe(hasScheme);
+      expect(Object.prototype.hasOwnProperty.call(transport[0].ID, 'schemeName')).toBe(hasScheme);
+      expect(transport[0].ID.schemeID).toBe(expectedSchemeId);
+      expect(transport[0].ID.schemeName).toBe(expectedSchemeName);
+      expect(transport[0].ID.schemeAgencyID).toBe('GB');
+      expect(transport[0].ID.schemeAgencyName)
+        .toBe('United Kingdom of Great Britain and Northern Ireland (the)');
+      expect(transport[0].ID.value).toBe(expectedValue);
     });
   });
 

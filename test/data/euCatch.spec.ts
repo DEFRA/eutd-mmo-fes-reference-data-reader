@@ -992,8 +992,10 @@ describe('euCatch data helpers', () => {
     ['truck', { vehicle: 'truck', registrationNumber: 'REG-123' }, 'REG-123'],
     ['train', { vehicle: 'train', railwayBillNumber: 'RAIL-123' }, 'RAIL-123'],
     ['plane', { vehicle: 'plane', flightNumber: 'FLIGHT-123' }, 'FLIGHT-123'],
-    ['direct landing', { vehicle: 'directLanding', imoNumber: 1234567 }, '1234567'],
-    ['direct landing without IMO number', { vehicle: 'directLanding' }, ''],
+    ['direct landing with IMO', { vehicle: 'directLanding', imoNumber: 1234567 }, '1234567'],
+    ['direct landing with CFR fallback', { vehicle: 'directLanding', cfr: 'GBR001' }, 'GBR001'],
+    ['direct landing with IMO and CFR uses IMO', { vehicle: 'directLanding', imoNumber: 7654321, cfr: 'GBR001' }, '7654321'],
+    ['direct landing without IMO or CFR', { vehicle: 'directLanding' }, ''],
     ['unrecognised vehicle', { vehicle: 'other' }, ''],
     ['missing transport', undefined, '']
   ])('returns the transport ID for %s', async (_description, transport, expected) => {
@@ -1001,6 +1003,83 @@ describe('euCatch data helpers', () => {
 
     expect(sut.getTransportId(transport)).toBe(expected);
   });
+
+  it.each([
+    [
+      'IMO boolean false falls back to CFR',
+      { vehicle: 'directLanding', imoNumber: false, cfr: 'GBR001' },
+      'GBR001',
+      'ship_national_registration_number_before_bcp',
+      'Ship National Registration Number (before BCP)'
+    ],
+    [
+      'IMO zero falls back to CFR',
+      { vehicle: 'directLanding', imoNumber: 0, cfr: 'GBR001' },
+      'GBR001',
+      'ship_national_registration_number_before_bcp',
+      'Ship National Registration Number (before BCP)'
+    ],
+    [
+      'IMO whitespace falls back to CFR',
+      { vehicle: 'directLanding', imoNumber: '   ', cfr: 'GBR001' },
+      'GBR001',
+      'ship_national_registration_number_before_bcp',
+      'Ship National Registration Number (before BCP)'
+    ],
+    [
+      'CFR boolean false is treated as empty',
+      { vehicle: 'directLanding', cfr: false },
+      '',
+      undefined,
+      undefined
+    ],
+    [
+      'CFR zero is treated as empty',
+      { vehicle: 'directLanding', cfr: 0 },
+      '',
+      undefined,
+      undefined
+    ],
+    [
+      'CFR whitespace is treated as empty',
+      { vehicle: 'directLanding', cfr: '   ' },
+      '',
+      undefined,
+      undefined
+    ],
+    [
+      'numeric CFR is treated as present',
+      { vehicle: 'directLanding', cfr: 123456 },
+      '123456',
+      'ship_national_registration_number_before_bcp',
+      'Ship National Registration Number (before BCP)'
+    ]
+  ])(
+    'hardens direct landing transport identifier when %s',
+    async (_description, transport, expectedValue, expectedSchemeID, expectedSchemeName) => {
+      const { sut } = await loadEuCatchModule();
+
+      const transportId = sut.getTransportId(transport);
+      expect(transportId).toBe(expectedValue);
+      expect(transportId).not.toBe('false');
+      expect(transportId).not.toBe('0');
+
+      const movement = sut.createMainCarriageSPSTransportMovement({
+        ...transport,
+        vesselName: 'DL Vessel'
+      });
+
+      const hasScheme = expectedSchemeID !== undefined;
+      expect(Object.prototype.hasOwnProperty.call(movement.ID, 'schemeID')).toBe(hasScheme);
+      expect(Object.prototype.hasOwnProperty.call(movement.ID, 'schemeName')).toBe(hasScheme);
+      expect(movement.ID.schemeID).toBe(expectedSchemeID);
+      expect(movement.ID.schemeName).toBe(expectedSchemeName);
+
+      expect(movement.ID.value).toBe(expectedValue);
+      expect(movement.ID.value).not.toBe('false');
+      expect(movement.ID.value).not.toBe('0');
+    }
+  );
 
   it('maps scheme agencies for truck and direct landing transports', async () => {
     const { sut, getCountries } = await loadEuCatchModule();
@@ -1028,7 +1107,7 @@ describe('euCatch data helpers', () => {
     expect(sut.getSchemeAgencyName({ vehicle: 'train' })).toBeUndefined();
   });
 
-  it('creates carriage movements for road and vessel transport', async () => {
+  it('creates carriage movements for road, vessel and direct landing transport', async () => {
     const { sut } = await loadEuCatchModule();
 
     const truckMovement = sut.createMainCarriageSPSTransportMovement({
@@ -1048,6 +1127,46 @@ describe('euCatch data helpers', () => {
     expect(vesselMovement.ID.value).toBe('');
     expect(vesselMovement.ModeCode).toEqual({ name: 'Maritime transport', value: '1' });
     expect(vesselMovement.UsedSPSTransportMeans.Name.value).toBe('MV Example');
+
+    const directLandingWithImo = sut.createMainCarriageSPSTransportMovement({
+      vehicle: 'directLanding',
+      vesselName: 'DL Vessel',
+      imoNumber: 9249556
+    });
+    expect(directLandingWithImo.ID.schemeID).toBe('ship_imo_number_before_bcp');
+    expect(directLandingWithImo.ID.schemeName).toBe('Ship IMO Number (before BCP)');
+    expect(directLandingWithImo.ID.value).toBe('9249556');
+
+    const directLandingWithCfr = sut.createMainCarriageSPSTransportMovement({
+      vehicle: 'directLanding',
+      vesselName: 'DL Vessel',
+      cfr: 'GBR001'
+    });
+    expect(directLandingWithCfr.ID.schemeID).toBe('ship_national_registration_number_before_bcp');
+    expect(directLandingWithCfr.ID.schemeName).toBe('Ship National Registration Number (before BCP)');
+    expect(directLandingWithCfr.ID.value).toBe('GBR001');
+
+    const directLandingWithoutImoOrCfr = sut.createMainCarriageSPSTransportMovement({
+      vehicle: 'directLanding',
+      vesselName: 'DL Vessel',
+      flag: 'GBR'
+    });
+    expect(directLandingWithoutImoOrCfr.ID).not.toHaveProperty('schemeID');
+    expect(directLandingWithoutImoOrCfr.ID).not.toHaveProperty('schemeName');
+    expect(directLandingWithoutImoOrCfr.ID.schemeAgencyID).toBe('GB');
+    expect(directLandingWithoutImoOrCfr.ID.schemeAgencyName)
+      .toBe('United Kingdom of Great Britain and Northern Ireland (the)');
+    expect(directLandingWithoutImoOrCfr.ID.value).toBe('');
+
+    const directLandingWithImoAndCfr = sut.createMainCarriageSPSTransportMovement({
+      vehicle: 'directLanding',
+      vesselName: 'DL Vessel',
+      imoNumber: 9249556,
+      cfr: 'GBR001'
+    });
+    expect(directLandingWithImoAndCfr.ID.schemeID).toBe('ship_imo_number_before_bcp');
+    expect(directLandingWithImoAndCfr.ID.schemeName).toBe('Ship IMO Number (before BCP)');
+    expect(directLandingWithImoAndCfr.ID.value).toBe('9249556');
   });
 
   it('adds container equipment using each supported input field and delimiter', async () => {
