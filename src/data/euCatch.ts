@@ -294,20 +294,25 @@ export const modeName = {
   'directLanding': 'Maritime transport'
 };
 
+export const SHIP_IMO_NUMBER_BEFORE_BCP_SCHEME_ID = 'ship_imo_number_before_bcp';
+export const SHIP_IMO_NUMBER_BEFORE_BCP_SCHEME_NAME = 'Ship IMO Number (before BCP)';
+export const SHIP_NRN_BEFORE_BCP_SCHEME_ID = 'ship_national_registration_number_before_bcp';
+export const SHIP_NRN_BEFORE_BCP_SCHEME_NAME = 'Ship National Registration Number (before BCP)';
+
 export const schemeID = {
   'truck': 'road_vehicle_registration_before_bcp',
   'train': 'train_identifier_before_bcp',
   'plane': 'airplane_flight_number_before_bcp',
-  'containerVessel': 'ship_imo_number_before_bcp',
-  'directLanding': 'ship_imo_number_before_bcp'
+  'containerVessel': SHIP_IMO_NUMBER_BEFORE_BCP_SCHEME_ID,
+  'directLanding': SHIP_IMO_NUMBER_BEFORE_BCP_SCHEME_ID
 };
 
 export const schemeName = {
   'truck': 'Road vehicle registration (before BCP)',
   'train': 'Rail Identifier (before BCP)',
   'plane': 'Flight number (before BCP)',
-  'containerVessel': 'Ship IMO Number (before BCP)',
-  'directLanding': 'Ship IMO Number (before BCP)'
+  'containerVessel': SHIP_IMO_NUMBER_BEFORE_BCP_SCHEME_NAME,
+  'directLanding': SHIP_IMO_NUMBER_BEFORE_BCP_SCHEME_NAME
 }
 
 const TRANSPORT_VEHICLE_TRUCK = 'truck';
@@ -315,6 +320,46 @@ const TRANSPORT_VEHICLE_TRAIN = 'train';
 const TRANSPORT_VEHICLE_PLANE = 'plane';
 export const TRANSPORT_VEHICLE_CONTAINER_VESSEL = 'containerVessel';
 export const TRANSPORT_VEHICLE_DIRECT_LANDING = 'directLanding';
+
+const hasTransportValue = (value: any): boolean => {
+  if (value === undefined || value === null || typeof value === 'boolean') {
+    return false;
+  }
+
+  if (typeof value === 'string') {
+    return value.trim() !== '';
+  }
+
+  if (typeof value === 'number') {
+    return Number.isFinite(value) && value !== 0;
+  }
+
+  return false;
+};
+
+const getDirectLandingSchemeId = (transport: any): string | undefined => {
+  if (hasTransportValue(transport?.imoNumber)) {
+    return SHIP_IMO_NUMBER_BEFORE_BCP_SCHEME_ID;
+  }
+
+  if (hasTransportValue(transport?.cfr)) {
+    return SHIP_NRN_BEFORE_BCP_SCHEME_ID;
+  }
+
+  return undefined;
+};
+
+const getDirectLandingSchemeName = (transport: any): string | undefined => {
+  if (hasTransportValue(transport?.imoNumber)) {
+    return SHIP_IMO_NUMBER_BEFORE_BCP_SCHEME_NAME;
+  }
+
+  if (hasTransportValue(transport?.cfr)) {
+    return SHIP_NRN_BEFORE_BCP_SCHEME_NAME;
+  }
+
+  return undefined;
+};
 
 export const getTransportId: (transport: any) => string = (transport: any) => {
   switch (transport?.vehicle) {
@@ -328,7 +373,15 @@ export const getTransportId: (transport: any) => string = (transport: any) => {
       return transport.flightNumber;
     }
     case TRANSPORT_VEHICLE_DIRECT_LANDING: {
-      return transport.imoNumber?.toString() ?? '';
+      if (hasTransportValue(transport?.imoNumber)) {
+        return transport.imoNumber.toString();
+      }
+
+      if (hasTransportValue(transport?.cfr)) {
+        return transport.cfr.toString();
+      }
+
+      return '';
     }
     default: {
       return ''
@@ -343,6 +396,14 @@ export const getSchemeAgencyID: (transport: any) => string = (transport: any) =>
     return countryID?.isoCodeAlpha2 ?? 'GB';
   }
 
+  if (transport?.vehicle === TRANSPORT_VEHICLE_CONTAINER_VESSEL) {
+    const countries: ICountry[] = getCountries();
+    const countryID: ICountry | undefined = typeof transport?.flagState === 'string' && transport.flagState.trim()
+      ? countries.find((country: ICountry) => country.officialCountryName.includes(transport.flagState))
+      : undefined;
+    return countryID?.isoCodeAlpha2 ?? 'GB';
+  }
+
   if (transport?.vehicle === TRANSPORT_VEHICLE_DIRECT_LANDING) {
     return countryISOMapping[transport.flag];
   }
@@ -350,6 +411,13 @@ export const getSchemeAgencyID: (transport: any) => string = (transport: any) =>
 
 export const getSchemeAgencyName: (transport: any) => string = (transport: any) => {
   if (transport?.vehicle === TRANSPORT_VEHICLE_TRUCK) return transport.nationalityOfVehicle;
+  if (transport?.vehicle === TRANSPORT_VEHICLE_CONTAINER_VESSEL) {
+    const countries: ICountry[] = getCountries();
+    const countryID: ICountry | undefined = typeof transport?.flagState === 'string' && transport.flagState.trim()
+      ? countries.find((country: ICountry) => country.officialCountryName.includes(transport.flagState))
+      : undefined;
+    return countryID?.officialCountryName ?? 'United Kingdom of Great Britain and Northern Ireland (the)';
+  }
   if (transport?.vehicle === TRANSPORT_VEHICLE_DIRECT_LANDING) return countryFlagNameMapping[transport.flag];
   return undefined;
 };
@@ -358,11 +426,21 @@ export const createMainCarriageSPSTransportMovement = (transport: any) => {
   const vehicle = transport?.vehicle;
   const schemeAgencyID = getSchemeAgencyID(transport);
   const schemeAgencyName = getSchemeAgencyName(transport);
+  const isDirectLanding = vehicle === TRANSPORT_VEHICLE_DIRECT_LANDING;
+  const directLandingSchemeId = getDirectLandingSchemeId(transport);
+  const directLandingSchemeName = getDirectLandingSchemeName(transport);
 
   const commonTransportInformation = {
     ID: {
-      schemeID: schemeID[vehicle],
-      schemeName: schemeName[vehicle],
+      ...(isDirectLanding ? {
+        ...(directLandingSchemeId && { schemeID: directLandingSchemeId }),
+        ...(directLandingSchemeName && { schemeName: directLandingSchemeName })
+      } : {
+        ...(vehicle === TRANSPORT_VEHICLE_CONTAINER_VESSEL ? {} : {
+          schemeID: schemeID[vehicle],
+          schemeName: schemeName[vehicle]
+        })
+      }),
       schemeAgencyID: schemeAgencyID,
       schemeAgencyName: schemeAgencyName,
       value: getTransportId(transport)
