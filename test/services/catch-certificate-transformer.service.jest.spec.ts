@@ -4055,6 +4055,57 @@ describe('CatchCertificateTransformerService', () => {
       expect(rfmoNote).toBeDefined();
       expect(rfmoNote.Content[0].value).toBeUndefined();
     });
+
+    it.each([
+      ['IMO present (cfr also present, IMO wins)', { cfr: 'GBR777', imoNumber: '9249556' }, 'IMO', '9249556'],
+      ['IMO absent, cfr present', { cfr: 'GBR888' }, 'VESSEL_REGISTRATION', 'GBR888'],
+      ['neither IMO nor cfr present', {}, undefined, undefined]
+    ])('should resolve the product-level vessel identifier note when %s', (_description, catchByExtras, expectedSubjectCode, expectedValue) => {
+      const documentNumber = 'GBR-2025-CC-PROD009';
+      const createdAt = new Date('2025-12-01');
+      const exportData = {
+        products: [
+          {
+            commodityCode: '03026100',
+            scientificName: 'Gadus morhua',
+            caughtBy: [
+              {
+                weight: 100,
+                exclusiveEconomicZones: [],
+                ...catchByExtras
+              }
+            ]
+          }
+        ],
+        exporterDetails: {},
+        exportedFrom: '',
+        exportedTo: {},
+        pointOfDestination: ''
+      };
+
+      const result = CatchCertificateTransformerService.generateCatchPayload(
+        documentNumber,
+        createdAt,
+        exportData
+      );
+
+      const items =
+        result.CreateCatchCertificateRequest.SPSCertificate.SPSConsignment
+          .IncludedSPSConsignmentItem;
+
+      const productItem = items[1];
+      const notes = productItem.IncludedSPSTradeLineItem[0].AdditionalInformationSPSNote;
+      const imoNote = notes.find((n: any) => n.SubjectCode.value === 'IMO');
+      const registrationNote = notes.find((n: any) => n.SubjectCode.value === 'VESSEL_REGISTRATION');
+      const expectedImoPresent = expectedSubjectCode === 'IMO';
+      const expectedRegistrationPresent = expectedSubjectCode === 'VESSEL_REGISTRATION';
+
+      expect(imoNote !== undefined).toBe(expectedImoPresent);
+      expect(registrationNote !== undefined).toBe(expectedRegistrationPresent);
+      expect(imoNote?.Content[0].value).toBe(expectedImoPresent ? expectedValue : undefined);
+      expect(registrationNote?.Content[0].value)
+        .toBe(expectedRegistrationPresent ? expectedValue : undefined);
+    });
   });
 
   describe('formatDate', () => {
