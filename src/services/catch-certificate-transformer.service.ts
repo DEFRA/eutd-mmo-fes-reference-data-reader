@@ -326,8 +326,9 @@ export default class CatchCertificateTransformerService {
       const caughtBy = exportData.products?.[0]?.caughtBy?.[0];
       const vesselName = caughtBy?.vessel;
       const imoNumber = caughtBy?.imoNumber;
+      const cfr = caughtBy?.cfr;
       const flag = caughtBy?.flag;
-      const transport = { ...exportData.transportation, vesselName, imoNumber, flag };
+      const transport = { ...exportData.transportation, vesselName, imoNumber, cfr, flag };
       return [createMainCarriageSPSTransportMovement(transport)];
     }
     return exportData?.transportations?.map(createMainCarriageSPSTransportMovement);
@@ -626,7 +627,17 @@ export default class CatchCertificateTransformerService {
       })
     }
 
-    if (catchItem.cfr) {
+    if (catchItem.imoNumber) {
+      additionalInformationSPSNote.push({
+        Content: [{
+          languageID: 'en',
+          value: catchItem.imoNumber
+        }],
+        SubjectCode: {
+          value: 'IMO'
+        }
+      })
+    } else if (catchItem.cfr) {
       additionalInformationSPSNote.push({
         Content: [{
           languageID: 'en',
