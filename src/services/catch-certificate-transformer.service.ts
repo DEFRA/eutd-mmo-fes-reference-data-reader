@@ -627,7 +627,17 @@ export default class CatchCertificateTransformerService {
       })
     }
 
-    if (catchItem.cfr) {
+    if (catchItem.imoNumber) {
+      additionalInformationSPSNote.push({
+        Content: [{
+          languageID: 'en',
+          value: catchItem.imoNumber
+        }],
+        SubjectCode: {
+          value: 'IMO'
+        }
+      })
+    } else if (catchItem.cfr) {
       additionalInformationSPSNote.push({
         Content: [{
           languageID: 'en',
