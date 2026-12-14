@@ -1,0 +1,21 @@
+{
+  "schema": "ai-attribution-file/2",
+  "path": "test/services/catch-certificate-transformer.service.jest.spec.ts",
+  "added": 2,
+  "counts": {
+    "aiCompletion": 2,
+    "aiChat": 0,
+    "aiAgent": 0,
+    "aiModified": 0,
+    "pasted": 0,
+    "typed": 0,
+    "untracked": 0
+  },
+  "ranges": {
+    "ai-completion": "1978,1980"
+  },
+  "ai": [
+    [1978, "c", "38544d5b", 0],
+    [1980, "c", "d67c2c0c", 0]
+  ]
+}

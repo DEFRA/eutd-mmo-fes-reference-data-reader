@@ -1,0 +1,32 @@
+{
+  "schema": "ai-attribution-file/2",
+  "path": "test/data/euCatch.spec.ts",
+  "added": 12,
+  "counts": {
+    "aiCompletion": 12,
+    "aiChat": 0,
+    "aiAgent": 0,
+    "aiModified": 1,
+    "pasted": 0,
+    "typed": 0,
+    "untracked": 0
+  },
+  "ranges": {
+    "ai-completion": "1102,1106-1107,1111,1124,1128,1130,1134,1164,1166,1182-1183",
+    "ai-modified": "1183"
+  },
+  "ai": [
+    [1102, "c", "3655deb2", 0],
+    [1106, "c", "3655deb2", 0],
+    [1107, "c", "ec764922", 0],
+    [1111, "c", "3655deb2", 0],
+    [1124, "c", "3655deb2", 0],
+    [1128, "c", "3655deb2", 0],
+    [1130, "c", "d67c2c0c", 0],
+    [1134, "c", "3655deb2", 0],
+    [1164, "c", "8dcaff1b", 0],
+    [1166, "c", "d67c2c0c", 0],
+    [1182, "c", "4fd87279", 0],
+    [1183, "c", "795dd204", 1]
+  ]
+}
