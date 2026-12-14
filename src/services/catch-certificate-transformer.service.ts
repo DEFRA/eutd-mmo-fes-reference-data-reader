@@ -630,7 +630,6 @@ export default class CatchCertificateTransformerService {
     if (catchItem.imoNumber) {
       additionalInformationSPSNote.push({
         Content: [{
-          languageID: 'en',
           value: catchItem.imoNumber
         }],
         SubjectCode: {
