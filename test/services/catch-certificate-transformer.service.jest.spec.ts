@@ -163,6 +163,29 @@ describe('CatchCertificateTransformerService', () => {
       ]);
     });
 
+    it.each([undefined, null])('should not throw and should use the individual consignor shape when exporterDetails is %s', (exporterDetails) => {
+      const exportData = {
+        exporterDetails,
+        exportedFrom: 'Dover Port',
+        exportedTo: { isoCodeAlpha2: 'FR', officialCountryName: 'France' },
+        pointOfDestination: 'Calais Port',
+        transportations: [{ vehicle: 'truck' }],
+        products: []
+      };
+
+      const result = CatchCertificateTransformerService.generateCatchPayload(
+        'GBR-2025-CC-NOEXPORTER',
+        new Date('2025-12-01'),
+        exportData as any
+      );
+
+      const consignor = result.CreateCatchCertificateRequest.SPSCertificate.SPSConsignment.ConsignorSPSParty;
+
+      expect(consignor.ID).toEqual({ value: '' });
+      expect(consignor).not.toHaveProperty('TypeCode');
+      expect(consignor.RoleCode).toEqual({ name: 'Consignor (Exporter)', value: 'CZ' });
+    });
+
     it('should generate complete catch payload with all fields', () => {
       const documentNumber = 'GBR-2025-CC-TEST123';
       const createdAt = new Date('2025-12-01');
@@ -888,8 +911,6 @@ describe('CatchCertificateTransformerService', () => {
         },
         "UsedSPSTransportMeans": {
           "Name": {
-            "languageID": "en",
-            "languageLocaleID": "en-nz",
             "value": "WIRON 5"
           }
         }
@@ -993,9 +1014,9 @@ describe('CatchCertificateTransformerService', () => {
         "ID": {
           "schemeAgencyID": "GB",
           "schemeAgencyName": "United Kingdom of Great Britain and Northern Ireland (the)",
-          "schemeID": "ship_imo_number_before_bcp",
-          "schemeName": "Ship IMO Number (before BCP)",
-          "value": ""
+          "schemeID": "ship_national_registration_number_before_bcp",
+          "schemeName": "Ship National Registration Number (before BCP)",
+          "value": "GBR000C18121"
         },
         "ModeCode": {
           "name": "Maritime transport",
@@ -1003,8 +1024,6 @@ describe('CatchCertificateTransformerService', () => {
         },
         "UsedSPSTransportMeans": {
           "Name": {
-            "languageID": "en",
-            "languageLocaleID": "en-nz",
             "value": "ABBA-CAT"
           }
         }
@@ -1933,7 +1952,7 @@ describe('CatchCertificateTransformerService', () => {
       expect(transport[0].ID.schemeAgencyName).not.toBeNull();
     });
 
-    it('should return undefined (not null) for schemeAgencyID and schemeAgencyName for containerVessel vehicle', () => {
+    it('should default schemeAgencyID and schemeAgencyName for containerVessel when flagState is missing', () => {
       const documentNumber = 'GBR-2025-CC-TRANS-SCHEME-006';
       const createdAt = new Date('2025-12-01');
       const exportData = {
@@ -1959,9 +1978,8 @@ describe('CatchCertificateTransformerService', () => {
           .MainCarriageSPSTransportMovement;
 
       expect(transport[0].ID.schemeAgencyID).toBeUndefined();
-      expect(transport[0].ID.schemeAgencyID).not.toBeNull();
-      expect(transport[0].ID.schemeAgencyName).toBeUndefined();
-      expect(transport[0].ID.schemeAgencyName).not.toBeNull();
+      expect(transport[0].ID.schemeAgencyName)
+        .toBeUndefined();
     });
 
     it('should handle truck without nationalityOfVehicle field', () => {
@@ -2186,7 +2204,7 @@ describe('CatchCertificateTransformerService', () => {
 
       expect(transport[0].ModeCode.value).toBe('1');
       expect(transport[0].ModeCode.name).toBe('Maritime transport');
-      expect(transport[0].UsedSPSTransportMeans).toEqual({ Name: { languageID: 'en', languageLocaleID: 'en-nz', value: 'MSC Express III' } });
+      expect(transport[0].UsedSPSTransportMeans).toEqual({ Name: { value: 'MSC Express III' } });
     });
 
     it('should use empty string when all transport means are missing', () => {
@@ -2802,7 +2820,7 @@ describe('CatchCertificateTransformerService', () => {
       expect(transport).toBeUndefined();
     });
 
-    it('should preserve schemeID and schemeName from directLanding mapping', () => {
+    it('should map directLanding to NRN scheme and cfr when IMO is missing', () => {
       const documentNumber = 'GBR-2025-CC-DL008';
       const createdAt = new Date('2025-12-01');
       const exportData = {
@@ -2823,9 +2841,52 @@ describe('CatchCertificateTransformerService', () => {
         result.CreateCatchCertificateRequest.SPSCertificate.SPSConsignment
           .MainCarriageSPSTransportMovement;
 
-      expect(transport[0].ID.schemeID).toBe('ship_imo_number_before_bcp');
-      expect(transport[0].ID.schemeName).toBe('Ship IMO Number (before BCP)');
-      expect(transport[0].ID.value).toBe('');
+      expect(transport[0].ID.schemeID).toBe('ship_national_registration_number_before_bcp');
+      expect(transport[0].ID.schemeName).toBe('Ship National Registration Number (before BCP)');
+      expect(transport[0].ID.value).toBe('GBR001');
+    });
+
+    it.each([
+      ['IMO present', { imoNumber: 9249556, cfr: undefined }, 'ship_imo_number_before_bcp', 'Ship IMO Number (before BCP)', '9249556'],
+      ['IMO absent and cfr present', { imoNumber: undefined, cfr: 'GBR002' }, 'ship_national_registration_number_before_bcp', 'Ship National Registration Number (before BCP)', 'GBR002'],
+      ['IMO and cfr absent', { imoNumber: undefined, cfr: undefined }, undefined, undefined, ''],
+      ['IMO and cfr present (IMO wins)', { imoNumber: 7654321, cfr: 'GBR003' }, 'ship_imo_number_before_bcp', 'Ship IMO Number (before BCP)', '7654321']
+    ])('should set directLanding scheme and ID when %s', (_description, identifiers, expectedSchemeId, expectedSchemeName, expectedValue) => {
+      const documentNumber = 'GBR-2025-CC-DL009';
+      const createdAt = new Date('2025-12-01');
+      const exportData = {
+        landingsEntryOption: 'directLanding',
+        transportation: { vehicle: 'directLanding' },
+        products: [{
+          caughtBy: [{
+            vessel: 'Daybreak',
+            flag: 'GBR',
+            ...identifiers
+          }]
+        }],
+        exporterDetails: {},
+        exportedFrom: 'UK',
+        exportedTo: { isoCodeAlpha2: 'FR', officialCountryName: 'France' },
+        pointOfDestination: 'France'
+      };
+
+      const result = CatchCertificateTransformerService.generateCatchPayload(
+        documentNumber, createdAt, exportData
+      );
+
+      const transport =
+        result.CreateCatchCertificateRequest.SPSCertificate.SPSConsignment
+          .MainCarriageSPSTransportMovement;
+
+      const hasScheme = expectedSchemeId !== undefined;
+      expect(Object.prototype.hasOwnProperty.call(transport[0].ID, 'schemeID')).toBe(hasScheme);
+      expect(Object.prototype.hasOwnProperty.call(transport[0].ID, 'schemeName')).toBe(hasScheme);
+      expect(transport[0].ID.schemeID).toBe(expectedSchemeId);
+      expect(transport[0].ID.schemeName).toBe(expectedSchemeName);
+      expect(transport[0].ID.schemeAgencyID).toBe('GB');
+      expect(transport[0].ID.schemeAgencyName)
+        .toBe('United Kingdom of Great Britain and Northern Ireland (the)');
+      expect(transport[0].ID.value).toBe(expectedValue);
     });
   });
 
@@ -3991,6 +4052,57 @@ describe('CatchCertificateTransformerService', () => {
 
       expect(rfmoNote).toBeDefined();
       expect(rfmoNote.Content[0].value).toBeUndefined();
+    });
+
+    it.each([
+      ['IMO present (cfr also present, IMO wins)', { cfr: 'GBR777', imoNumber: '9249556' }, 'IMO', '9249556'],
+      ['IMO absent, cfr present', { cfr: 'GBR888' }, 'VESSEL_REGISTRATION', 'GBR888'],
+      ['neither IMO nor cfr present', {}, undefined, undefined]
+    ])('should resolve the product-level vessel identifier note when %s', (_description, catchByExtras, expectedSubjectCode, expectedValue) => {
+      const documentNumber = 'GBR-2025-CC-PROD009';
+      const createdAt = new Date('2025-12-01');
+      const exportData = {
+        products: [
+          {
+            commodityCode: '03026100',
+            scientificName: 'Gadus morhua',
+            caughtBy: [
+              {
+                weight: 100,
+                exclusiveEconomicZones: [],
+                ...catchByExtras
+              }
+            ]
+          }
+        ],
+        exporterDetails: {},
+        exportedFrom: '',
+        exportedTo: {},
+        pointOfDestination: ''
+      };
+
+      const result = CatchCertificateTransformerService.generateCatchPayload(
+        documentNumber,
+        createdAt,
+        exportData
+      );
+
+      const items =
+        result.CreateCatchCertificateRequest.SPSCertificate.SPSConsignment
+          .IncludedSPSConsignmentItem;
+
+      const productItem = items[1];
+      const notes = productItem.IncludedSPSTradeLineItem[0].AdditionalInformationSPSNote;
+      const imoNote = notes.find((n: any) => n.SubjectCode.value === 'IMO');
+      const registrationNote = notes.find((n: any) => n.SubjectCode.value === 'VESSEL_REGISTRATION');
+      const expectedImoPresent = expectedSubjectCode === 'IMO';
+      const expectedRegistrationPresent = expectedSubjectCode === 'VESSEL_REGISTRATION';
+
+      expect(imoNote !== undefined).toBe(expectedImoPresent);
+      expect(registrationNote !== undefined).toBe(expectedRegistrationPresent);
+      expect(imoNote?.Content[0].value).toBe(expectedImoPresent ? expectedValue : undefined);
+      expect(registrationNote?.Content[0].value)
+        .toBe(expectedRegistrationPresent ? expectedValue : undefined);
     });
   });
 
