@@ -1099,16 +1099,16 @@ describe('euCatch data helpers', () => {
     expect(sut.getSchemeAgencyID({
       vehicle: 'containerVessel',
       flagState: 'France'
-    })).toBe('FR');
+    })).toBeUndefined();
     expect(sut.getSchemeAgencyID({
       vehicle: 'containerVessel',
       flagState: 'Narnia'
-    })).toBe('GB');
-    expect(sut.getSchemeAgencyID({ vehicle: 'containerVessel' })).toBe('GB');
+    })).toBeUndefined();
+    expect(sut.getSchemeAgencyID({ vehicle: 'containerVessel' })).toBeUndefined();
     expect(sut.getSchemeAgencyID({
       vehicle: 'containerVessel',
       flagState: ''
-    })).toBe('GB');
+    })).toBeUndefined();
 
     expect(sut.getSchemeAgencyID({ vehicle: 'directLanding', flag: 'GBR' })).toBe('GB');
     expect(sut.getSchemeAgencyID({ vehicle: 'train' })).toBeUndefined();
@@ -1121,17 +1121,17 @@ describe('euCatch data helpers', () => {
     expect(sut.getSchemeAgencyName({
       vehicle: 'containerVessel',
       flagState: 'France'
-    })).toBe('France');
+    })).toBeUndefined();
     expect(sut.getSchemeAgencyName({
       vehicle: 'containerVessel',
       flagState: 'Narnia'
-    })).toBe('United Kingdom of Great Britain and Northern Ireland (the)');
+    })).toBeUndefined();
     expect(sut.getSchemeAgencyName({ vehicle: 'containerVessel' }))
-      .toBe('United Kingdom of Great Britain and Northern Ireland (the)');
+      .toBeUndefined();
     expect(sut.getSchemeAgencyName({
       vehicle: 'containerVessel',
       flagState: ''
-    })).toBe('United Kingdom of Great Britain and Northern Ireland (the)');
+    })).toBeUndefined();
 
     expect(sut.getSchemeAgencyName({ vehicle: 'directLanding', flag: 'GBR' }))
       .toBe('United Kingdom of Great Britain and Northern Ireland (the)');
@@ -1161,12 +1161,10 @@ describe('euCatch data helpers', () => {
     expect(vesselMovement.ID.value).toBe('');
     expect(vesselMovement.ModeCode).toEqual({ name: 'Maritime transport', value: '1' });
     expect(vesselMovement.UsedSPSTransportMeans.Name.value).toBe('MV Example');
-    expect(vesselMovement.ID.schemeAgencyID).toBe('GB');
+    expect(vesselMovement.ID.schemeAgencyID).toBeUndefined();
     expect(vesselMovement.ID.schemeAgencyName)
-      .toBe('United Kingdom of Great Britain and Northern Ireland (the)');
+      .toBeUndefined();
     expect(JSON.parse(JSON.stringify(vesselMovement)).ID).toEqual({
-      schemeAgencyID: 'GB',
-      schemeAgencyName: 'United Kingdom of Great Britain and Northern Ireland (the)',
       value: ''
     });
 
@@ -1181,8 +1179,8 @@ describe('euCatch data helpers', () => {
     expect(vesselMovementWithFlag.ID).not.toHaveProperty('schemeID');
     expect(vesselMovementWithFlag.ID).not.toHaveProperty('schemeName');
     expect(vesselMovementWithFlag.ID.value).toBe('');
-    expect(vesselMovementWithFlag.ID.schemeAgencyID).toBe('FR');
-    expect(vesselMovementWithFlag.ID.schemeAgencyName).toBe('France');
+    expect(vesselMovementWithFlag.ID.schemeAgencyID).toBeUndefined();
+    expect(vesselMovementWithFlag.ID.schemeAgencyName).toBeUndefined();
 
     const directLandingWithImo = sut.createMainCarriageSPSTransportMovement({
       vehicle: 'directLanding',

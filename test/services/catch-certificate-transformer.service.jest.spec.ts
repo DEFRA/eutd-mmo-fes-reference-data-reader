@@ -1977,9 +1977,9 @@ describe('CatchCertificateTransformerService', () => {
         result.CreateCatchCertificateRequest.SPSCertificate.SPSConsignment
           .MainCarriageSPSTransportMovement;
 
-      expect(transport[0].ID.schemeAgencyID).toBe('GB');
+      expect(transport[0].ID.schemeAgencyID).toBeUndefined();
       expect(transport[0].ID.schemeAgencyName)
-        .toBe('United Kingdom of Great Britain and Northern Ireland (the)');
+        .toBeUndefined();
     });
 
     it('should handle truck without nationalityOfVehicle field', () => {

@@ -396,13 +396,6 @@ export const getSchemeAgencyID: (transport: any) => string = (transport: any) =>
     return countryID?.isoCodeAlpha2 ?? 'GB';
   }
 
-  if (transport?.vehicle === TRANSPORT_VEHICLE_CONTAINER_VESSEL) {
-    const countries: ICountry[] = getCountries();
-    const countryID: ICountry | undefined = typeof transport?.flagState === 'string' && transport.flagState.trim()
-      ? countries.find((country: ICountry) => country.officialCountryName.includes(transport.flagState))
-      : undefined;
-    return countryID?.isoCodeAlpha2 ?? 'GB';
-  }
 
   if (transport?.vehicle === TRANSPORT_VEHICLE_DIRECT_LANDING) {
     return countryISOMapping[transport.flag];
@@ -411,13 +404,6 @@ export const getSchemeAgencyID: (transport: any) => string = (transport: any) =>
 
 export const getSchemeAgencyName: (transport: any) => string = (transport: any) => {
   if (transport?.vehicle === TRANSPORT_VEHICLE_TRUCK) return transport.nationalityOfVehicle;
-  if (transport?.vehicle === TRANSPORT_VEHICLE_CONTAINER_VESSEL) {
-    const countries: ICountry[] = getCountries();
-    const countryID: ICountry | undefined = typeof transport?.flagState === 'string' && transport.flagState.trim()
-      ? countries.find((country: ICountry) => country.officialCountryName.includes(transport.flagState))
-      : undefined;
-    return countryID?.officialCountryName ?? 'United Kingdom of Great Britain and Northern Ireland (the)';
-  }
   if (transport?.vehicle === TRANSPORT_VEHICLE_DIRECT_LANDING) return countryFlagNameMapping[transport.flag];
   return undefined;
 };
