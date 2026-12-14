@@ -455,8 +455,6 @@ export const createMainCarriageSPSTransportMovement = (transport: any) => {
     ...commonTransportInformation,
     UsedSPSTransportMeans: {
       Name: {
-        languageID: 'en',
-        languageLocaleID: 'en-nz',
         value: transport.vesselName
       }
     }
