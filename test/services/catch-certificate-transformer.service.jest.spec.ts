@@ -911,8 +911,6 @@ describe('CatchCertificateTransformerService', () => {
         },
         "UsedSPSTransportMeans": {
           "Name": {
-            "languageID": "en",
-            "languageLocaleID": "en-nz",
             "value": "WIRON 5"
           }
         }
@@ -1026,8 +1024,6 @@ describe('CatchCertificateTransformerService', () => {
         },
         "UsedSPSTransportMeans": {
           "Name": {
-            "languageID": "en",
-            "languageLocaleID": "en-nz",
             "value": "ABBA-CAT"
           }
         }
@@ -2206,7 +2202,7 @@ describe('CatchCertificateTransformerService', () => {
 
       expect(transport[0].ModeCode.value).toBe('1');
       expect(transport[0].ModeCode.name).toBe('Maritime transport');
-      expect(transport[0].UsedSPSTransportMeans).toEqual({ Name: { languageID: 'en', languageLocaleID: 'en-nz', value: 'MSC Express III' } });
+      expect(transport[0].UsedSPSTransportMeans).toEqual({ Name: { value: 'MSC Express III' } });
     });
 
     it('should use empty string when all transport means are missing', () => {
