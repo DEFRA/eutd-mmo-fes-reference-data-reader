@@ -412,10 +412,21 @@ describe("Routes", () => {
         isoNumericCode: '126',
       },
       {
+        officialCountryName: 'FRANCE',
+        isoCodeAlpha2: 'FR',
+        isoCodeAlpha3: 'FRA',
+        isoNumericCode: '250',
+      },
+      {
         officialCountryName: 'BRAZIL',
         isoCodeAlpha2: 'BR',
         isoCodeAlpha3: 'BRA',
         isoNumericCode: '128',
+      },
+      {
+        officialCountryName: 'UNKNOWN ISO COUNTRY',
+        isoCodeAlpha3: 'UNK',
+        isoNumericCode: '999',
       }
     ];
 
@@ -428,6 +439,168 @@ describe("Routes", () => {
     expect(response.statusCode).toBe(200);
     expect(response.payload.length).toBeGreaterThan(0);
     expect(response.payload).toEqual(JSON.stringify(data));
+  });
+
+  it('should filter countries by isoCodeAlpha2 for GB', async () => {
+    const getDataMock = jest.spyOn(cache, 'getCountries');
+
+    const data = [
+      { officialCountryName: 'SPAIN', isoCodeAlpha2: 'ES', isoCodeAlpha3: 'ESP', isoNumericCode: '124' },
+      { officialCountryName: 'UNITED KINGDOM', isoCodeAlpha2: 'GB', isoCodeAlpha3: 'GBR', isoNumericCode: '126' },
+      { officialCountryName: 'FRANCE', isoCodeAlpha2: 'FR', isoCodeAlpha3: 'FRA', isoNumericCode: '250' },
+    ];
+
+    getDataMock.mockReturnValue(data);
+
+    const response = await Server.inject({
+      url: '/v1/countries?isoCodeAlpha2=GB'
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(JSON.parse(response.payload)).toEqual([data[1]]);
+  });
+
+  it('should filter countries by repeated isoCodeAlpha2 query values', async () => {
+    const getDataMock = jest.spyOn(cache, 'getCountries');
+
+    const data = [
+      { officialCountryName: 'SPAIN', isoCodeAlpha2: 'ES', isoCodeAlpha3: 'ESP', isoNumericCode: '124' },
+      { officialCountryName: 'UNITED KINGDOM', isoCodeAlpha2: 'GB', isoCodeAlpha3: 'GBR', isoNumericCode: '126' },
+      { officialCountryName: 'FRANCE', isoCodeAlpha2: 'FR', isoCodeAlpha3: 'FRA', isoNumericCode: '250' },
+    ];
+
+    getDataMock.mockReturnValue(data);
+
+    const response = await Server.inject({
+      url: '/v1/countries?isoCodeAlpha2=GB&isoCodeAlpha2=FR'
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(JSON.parse(response.payload)).toEqual([data[1], data[2]]);
+  });
+
+  it('should filter countries by comma-separated isoCodeAlpha2 query values', async () => {
+    const getDataMock = jest.spyOn(cache, 'getCountries');
+
+    const data = [
+      { officialCountryName: 'SPAIN', isoCodeAlpha2: 'ES', isoCodeAlpha3: 'ESP', isoNumericCode: '124' },
+      { officialCountryName: 'UNITED KINGDOM', isoCodeAlpha2: 'GB', isoCodeAlpha3: 'GBR', isoNumericCode: '126' },
+      { officialCountryName: 'FRANCE', isoCodeAlpha2: 'FR', isoCodeAlpha3: 'FRA', isoNumericCode: '250' },
+    ];
+
+    getDataMock.mockReturnValue(data);
+
+    const response = await Server.inject({
+      url: '/v1/countries?isoCodeAlpha2=GB,FR'
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(JSON.parse(response.payload)).toEqual([data[1], data[2]]);
+  });
+
+  it('should filter countries case-insensitively by isoCodeAlpha2', async () => {
+    const getDataMock = jest.spyOn(cache, 'getCountries');
+
+    const data = [
+      { officialCountryName: 'SPAIN', isoCodeAlpha2: 'ES', isoCodeAlpha3: 'ESP', isoNumericCode: '124' },
+      { officialCountryName: 'UNITED KINGDOM', isoCodeAlpha2: 'GB', isoCodeAlpha3: 'GBR', isoNumericCode: '126' },
+      { officialCountryName: 'FRANCE', isoCodeAlpha2: 'FR', isoCodeAlpha3: 'FRA', isoNumericCode: '250' },
+    ];
+
+    getDataMock.mockReturnValue(data);
+
+    const response = await Server.inject({
+      url: '/v1/countries?isoCodeAlpha2=gb,fR'
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(JSON.parse(response.payload)).toEqual([data[1], data[2]]);
+  });
+
+  it('should return an empty array for unmatched isoCodeAlpha2 values', async () => {
+    const getDataMock = jest.spyOn(cache, 'getCountries');
+
+    const data = [
+      { officialCountryName: 'SPAIN', isoCodeAlpha2: 'ES', isoCodeAlpha3: 'ESP', isoNumericCode: '124' },
+      { officialCountryName: 'UNITED KINGDOM', isoCodeAlpha2: 'GB', isoCodeAlpha3: 'GBR', isoNumericCode: '126' },
+    ];
+
+    getDataMock.mockReturnValue(data);
+
+    const response = await Server.inject({
+      url: '/v1/countries?isoCodeAlpha2=ZZ'
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(JSON.parse(response.payload)).toEqual([]);
+  });
+
+  it('should allow unknown query keys when filtering countries', async () => {
+    const getDataMock = jest.spyOn(cache, 'getCountries');
+
+    const data = [
+      { officialCountryName: 'SPAIN', isoCodeAlpha2: 'ES', isoCodeAlpha3: 'ESP', isoNumericCode: '124' },
+      { officialCountryName: 'UNITED KINGDOM', isoCodeAlpha2: 'GB', isoCodeAlpha3: 'GBR', isoNumericCode: '126' },
+    ];
+
+    getDataMock.mockReturnValue(data);
+
+    const response = await Server.inject({
+      url: '/v1/countries?isoCodeAlpha2=GB&unknownQuery=allowed'
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(JSON.parse(response.payload)).toEqual([data[1]]);
+  });
+
+  it('should return all countries for an empty isoCodeAlpha2 query value', async () => {
+    const getDataMock = jest.spyOn(cache, 'getCountries');
+
+    const data = [
+      { officialCountryName: 'SPAIN', isoCodeAlpha2: 'ES', isoCodeAlpha3: 'ESP', isoNumericCode: '124' },
+      { officialCountryName: 'UNITED KINGDOM', isoCodeAlpha2: 'GB', isoCodeAlpha3: 'GBR', isoNumericCode: '126' },
+      { officialCountryName: 'UNKNOWN ISO COUNTRY', isoCodeAlpha3: 'UNK', isoNumericCode: '999' },
+    ];
+
+    getDataMock.mockReturnValue(data);
+
+    const response = await Server.inject({
+      url: '/v1/countries?isoCodeAlpha2='
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(JSON.parse(response.payload)).toEqual(data);
+  });
+
+  it('should exclude countries without isoCodeAlpha2 when filtering', async () => {
+    const getDataMock = jest.spyOn(cache, 'getCountries');
+
+    const data = [
+      { officialCountryName: 'UNITED KINGDOM', isoCodeAlpha2: 'GB', isoCodeAlpha3: 'GBR', isoNumericCode: '126' },
+      { officialCountryName: 'UNKNOWN ISO COUNTRY', isoCodeAlpha3: 'UNK', isoNumericCode: '999' },
+    ];
+
+    getDataMock.mockReturnValue(data);
+
+    const response = await Server.inject({
+      url: '/v1/countries?isoCodeAlpha2=GB,ZZ'
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(JSON.parse(response.payload)).toEqual([data[0]]);
+  });
+
+  it.each([
+    '/v1/countries?isoCodeAlpha2=G1',
+    '/v1/countries?isoCodeAlpha2=GB,',
+    '/v1/countries?isoCodeAlpha2=,GB',
+    '/v1/countries?isoCodeAlpha2=,',
+    '/v1/countries?isoCodeAlpha2=GB,,FR',
+    '/v1/countries?isoCodeAlpha2=GB&isoCodeAlpha2=F1',
+  ])('should return 400 when isoCodeAlpha2 is malformed: %s', async (url) => {
+    const response = await Server.inject({ url });
+
+    expect(response.statusCode).toBe(400);
   });
 
   it('should return 500 from /v1/countries', async () => {
