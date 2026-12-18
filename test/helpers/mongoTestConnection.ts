@@ -1,3 +1,4 @@
+import os from 'os';
 import mongoose from 'mongoose';
 
 export const getTestMongoUri = (): string =>
@@ -8,7 +9,11 @@ export const getTestDbName = (): string =>
   `reference_reader_test_${process.env.JEST_WORKER_ID || '1'}`;
 
 export const connectTestMongo = async (): Promise<void> => {
-  await mongoose.connect(getTestMongoUri(), { dbName: getTestDbName() });
+  // The driver loads its default `os` adapter via dynamic import(), which fails inside Jest's CJS sandbox
+  await mongoose.connect(getTestMongoUri(), {
+    dbName: getTestDbName(),
+    runtimeAdapters: { os },
+  });
 };
 
 export const disconnectTestMongo = async (): Promise<void> => {
